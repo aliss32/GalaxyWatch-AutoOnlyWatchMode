@@ -80,7 +80,7 @@ if defined WATCH_IP (
             goto :FAIL
         )
         echo [OK] Paired successfully. Waiting for automatic connection...
-        timeout /t 3 /nobreak >nul
+        ping -n 4 127.0.0.1 >nul
     )
 
     :: Check if watch auto-connected via mDNS
@@ -99,7 +99,7 @@ if defined WATCH_IP (
         if defined MDNS_ADDR (
             echo [*] Found !MDNS_ADDR! - connecting...
             "%ADB%" connect "!MDNS_ADDR!"
-            timeout /t 2 /nobreak >nul
+            ping -n 3 127.0.0.1 >nul
             call :FIND_WATCH_SERIAL "!WATCH_IP!"
         )
     )
@@ -119,7 +119,7 @@ if defined WATCH_IP (
             echo [ERROR] Failed to connect to !WATCH_IP!:!CONN_PORT!.
             goto :FAIL
         )
-        timeout /t 2 /nobreak >nul
+        ping -n 3 127.0.0.1 >nul
         call :FIND_WATCH_SERIAL "!WATCH_IP!"
     )
 ) else (
@@ -197,7 +197,7 @@ if errorlevel 1 (
 )
 
 :: 7. Verify installation and live service status
-timeout /t 2 /nobreak >nul
+ping -n 3 127.0.0.1 >nul
 echo.
 echo ==================== VERIFICATION ====================
 "%ADB%" -s "!SERIAL!" shell appops get com.woauto SCHEDULE_EXACT_ALARM
@@ -205,7 +205,7 @@ echo ==================== VERIFICATION ====================
 echo Enabled accessibility services:
 "%ADB%" -s "!SERIAL!" shell settings get secure enabled_accessibility_services
 "%ADB%" -s "!SERIAL!" shell am broadcast -a com.woauto.STATUS -p com.woauto >nul 2>&1
-timeout /t 1 /nobreak >nul
+ping -n 2 127.0.0.1 >nul
 echo Service logs ^(WOAuto^):
 "%ADB%" -s "!SERIAL!" logcat -d -s WOAuto:V
 echo ======================================================
