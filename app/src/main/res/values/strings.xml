@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">WatchOnlyAuto</string>
+    <string name="desc">Kilitliyken 40 dk sonra Sadece saat modunu acar.</string>
+</resources>
