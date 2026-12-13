@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">WatchOnlyAuto</string>
-    <string name="desc">Bilekten cikarilinca 60 dk sonra Sadece saat modunu acar.</string>
+    <string name="desc">Automatically enables Watch Only mode 60 minutes after the watch is taken off your wrist.</string>
 </resources>

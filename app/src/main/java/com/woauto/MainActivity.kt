@@ -16,18 +16,18 @@ class MainActivity : Activity() {
         val am = getSystemService(AlarmManager::class.java)
         val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
         val bodyStr = when (WoService.lastOffBody) {
-            true -> "cikarildi"
-            false -> "bilekte"
-            null -> "bekleniyor"
+            true -> "off-wrist"
+            false -> "on-wrist"
+            null -> "waiting"
         }
         val delaySec = WoService.DELAY_MS / 1000
-        val delayStr = if (delaySec >= 60 && delaySec % 60 == 0L) "${delaySec / 60} dk" else "$delaySec sn"
+        val delayStr = if (delaySec >= 60 && delaySec % 60 == 0L) "${delaySec / 60} min" else "$delaySec sec"
         setContentView(TextView(this).apply {
             text = "WatchOnlyAuto\n" +
-                "Servis: ${if (on) "acik" else "kapali"}\n" +
-                "Bilek: $bodyStr\n" +
-                "Tam alarm: ${if (exact) "evet" else "hayir"}\n" +
-                "Sure: $delayStr"
+                "Service: ${if (on) "ON" else "OFF"}\n" +
+                "Wrist: $bodyStr\n" +
+                "Exact alarm: ${if (exact) "yes" else "no"}\n" +
+                "Delay: $delayStr"
             gravity = Gravity.CENTER
             textSize = 14f
             setPadding(40, 40, 40, 40)

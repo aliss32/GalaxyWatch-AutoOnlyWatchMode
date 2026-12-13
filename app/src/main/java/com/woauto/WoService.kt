@@ -36,7 +36,7 @@ class WoService : AccessibilityService() {
         const val WO_ACTION = "com.samsung.android.watch.ACTION_WATCH_ONLY"
         const val BTN_ID = "$WO_PKG:id/btn_apply"
 
-        // Bilekten cikarildiktan 60 dk sonra Sadece saat moduna gecer
+        // Switches to Watch Only mode 60 minutes after removal from wrist
         const val DELAY_MS = 60L * 60 * 1000L
         const val DEBOUNCE_MS = 5L * 1000L
 

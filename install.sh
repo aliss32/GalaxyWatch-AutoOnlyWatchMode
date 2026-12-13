@@ -4,11 +4,11 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "============================================================"
-echo "  WatchOnlyAuto - Galaxy Watch Kurulum ve Izin Scripti"
+echo "  WatchOnlyAuto - Galaxy Watch Installer and Setup Script"
 echo "============================================================"
 echo
 
-# 1. ADB aracini bul
+# 1. Locate ADB
 ADB=""
 if command -v adb >/dev/null 2>&1; then
     ADB="$(command -v adb)"
@@ -23,14 +23,14 @@ elif [ -x "${HOME}/Library/Android/sdk/platform-tools/adb" ]; then
 fi
 
 if [ -z "$ADB" ]; then
-    echo "[HATA] adb bulunamadi!"
-    echo "Android Platform Tools kurun ve tekrar deneyin:"
+    echo "[ERROR] adb not found."
+    echo "Please install Android Platform Tools and try again:"
     echo "  https://developer.android.com/tools/releases/platform-tools"
     exit 1
 fi
 echo "[OK] ADB: $ADB"
 
-# 2. APK dosyasini bul
+# 2. Locate APK
 APK_PATH=""
 if [ "${1:-}" != "" ] && [ -f "${1:-}" ]; then
     APK_PATH="$1"
@@ -42,8 +42,8 @@ elif [ -f "$SCRIPT_DIR/app/build/outputs/apk/debug/app-debug.apk" ]; then
     APK_PATH="$SCRIPT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 else
     echo
-    echo "[BILGI] APK dosyasi otomatik bulunamadi (WatchOnlyAuto.apk veya app-debug.apk)."
-    read -r -p "APK dosya yolunu girin: " APK_PATH
+    echo "[INFO] APK not found automatically (WatchOnlyAuto.apk or app-debug.apk)."
+    read -r -p "Enter APK file path: " APK_PATH
     APK_PATH="${APK_PATH%\"}"
     APK_PATH="${APK_PATH#\"}"
     APK_PATH="${APK_PATH%\'}"
@@ -51,7 +51,7 @@ else
 fi
 
 if [ ! -f "$APK_PATH" ]; then
-    echo "[HATA] APK dosyasi bulunamadi: $APK_PATH"
+    echo "[ERROR] APK file not found: $APK_PATH"
     exit 1
 fi
 echo "[OK] APK: $APK_PATH"
@@ -87,18 +87,18 @@ find_watch_serial() {
         serial="$last_dev"
     elif [ "$count" -gt 1 ]; then
         echo >&2
-        echo "[BILGI] Birden fazla ADB cihazi bagli:" >&2
+        echo "[INFO] Multiple ADB devices detected:" >&2
         "$ADB" devices >&2
-        read -r -p "Saatin cihaz kimligini (sol sutun) girin: " serial
+        read -r -p "Enter the watch device serial (left column): " serial
     fi
     printf '%s' "$serial"
 }
 
-# 3. Kablosuz hata ayiklama bilgileri
-echo "Saatte: Ayarlar > Gelistirici secenekleri > Kablosuz hata ayiklama"
-echo 'Ilk kez baglaniyorsaniz "Yeni cihaz esle" ekranindaki IP, Port ve Kodu girin.'
+# 3. Wireless Debugging pairing and auto-connect
+echo "On your watch: Settings > Developer options > Wireless debugging"
+echo 'If pairing for the first time, open "Pair new device" and enter IP, Port, and Code below.'
 echo
-read -r -p "Saat IP veya Pair IP:Port (orn: 192.168.1.26 veya 192.168.1.26:40041) [zaten bagliysa bos Enter]: " WATCH_IP
+read -r -p "Watch IP or Pair IP:Port (e.g. 192.168.1.26 or 192.168.1.26:40041) [leave blank if already connected]: " WATCH_IP
 
 SERIAL=""
 if [ -n "$WATCH_IP" ]; then
@@ -107,28 +107,29 @@ if [ -n "$WATCH_IP" ]; then
         PAIR_PORT="${WATCH_IP#*:}"
         WATCH_IP="${WATCH_IP%%:*}"
     else
-        read -r -p "Eslestirme (Pair) Portu (orn: 40041) [zaten esliyse bos Enter]: " PAIR_PORT
+        read -r -p "Pairing Port (e.g. 40041) [leave blank if already paired]: " PAIR_PORT
     fi
+
     if [ -n "$PAIR_PORT" ]; then
-        read -r -p "6 haneli Eslestirme Kodu (orn: 444040): " PAIR_CODE
+        read -r -p "6-digit Pairing Code (e.g. 444040): " PAIR_CODE
         if [ -z "$PAIR_CODE" ]; then
-            echo "[HATA] Eslestirme kodu bos olamaz."
+            echo "[ERROR] Pairing code cannot be empty."
             exit 1
         fi
         echo
-        echo "[*] Eslestiriliyor: ${WATCH_IP}:${PAIR_PORT} ..."
+        echo "[*] Pairing with ${WATCH_IP}:${PAIR_PORT} ..."
         "$ADB" pair "${WATCH_IP}:${PAIR_PORT}" "$PAIR_CODE"
-        echo "[OK] Eslestirme basarili! Otomatik baglanti bekleniyor..."
+        echo "[OK] Paired successfully. Waiting for automatic connection..."
         sleep 3
     fi
 
     SERIAL="$(find_watch_serial "$WATCH_IP")"
 
     if [ -z "$SERIAL" ]; then
-        echo "[*] mDNS uzerinden saat portu araniyor..."
+        echo "[*] Discovering watch port via mDNS..."
         MDNS_ADDR="$("$ADB" mdns services 2>/dev/null | tr -d '\r' | awk -v ip="${WATCH_IP}:" '$2 ~ /_adb-tls-connect\._tcp/ && index($3, ip) == 1 { print $3; exit }')"
         if [ -n "$MDNS_ADDR" ]; then
-            echo "[*] Bulundu: $MDNS_ADDR - baglaniliyor..."
+            echo "[*] Found $MDNS_ADDR - connecting..."
             "$ADB" connect "$MDNS_ADDR" || true
             sleep 2
             SERIAL="$(find_watch_serial "$WATCH_IP")"
@@ -137,10 +138,10 @@ if [ -n "$WATCH_IP" ]; then
 
     if [ -z "$SERIAL" ]; then
         echo
-        echo "[BILGI] Otomatik baglanti kurulamadi (agda mDNS engelli olabilir)."
-        read -r -p "Kablosuz hata ayiklama ana ekranindaki Baglanti Portunu girin (orn: 36925): " CONN_PORT
+        echo "[INFO] Automatic mDNS connection was not detected."
+        read -r -p "Enter the Connection Port shown on the main Wireless debugging screen (e.g. 36925): " CONN_PORT
         if [ -z "$CONN_PORT" ]; then
-            echo "[HATA] Baglanti portu girilmedi."
+            echo "[ERROR] Connection port cannot be empty."
             exit 1
         fi
         "$ADB" connect "${WATCH_IP}:${CONN_PORT}"
@@ -152,27 +153,28 @@ else
 fi
 
 if [ -z "$SERIAL" ]; then
-    echo "[HATA] Bagli saat bulunamadi. 'adb devices' ciktisi:"
+    echo "[ERROR] No connected watch found. Output of 'adb devices':"
     "$ADB" devices
     exit 1
 fi
 
 echo
-echo "[OK] Secilen cihaz: $SERIAL"
+echo "[OK] Target device: $SERIAL"
 echo
 
-# 4. APK Kurulumu
-echo "[*] APK kuruluyor..."
+# 4. Clear logcat and install APK
+"$ADB" -s "$SERIAL" logcat -c >/dev/null 2>&1 || true
+echo "[*] Installing APK..."
 "$ADB" -s "$SERIAL" install -r "$APK_PATH"
 
-# 5. Gerekli izinler ve Doze beyaz listesi
-echo "[*] Gerekli izinler veriliyor..."
+# 5. Grant permissions and Doze whitelist
+echo "[*] Granting required permissions..."
 "$ADB" -s "$SERIAL" shell dumpsys deviceidle whitelist +com.woauto
 "$ADB" -s "$SERIAL" shell appops set com.woauto SYSTEM_ALERT_WINDOW allow
 "$ADB" -s "$SERIAL" shell appops set com.woauto SCHEDULE_EXACT_ALARM allow
 
-# 6. Erisilebilirlik servisini mevcut servisleri bozmadan etkinlestir
-echo "[*] Erisilebilirlik servisi etkinlestiriliyor..."
+# 6. Enable Accessibility Service without overwriting existing services
+echo "[*] Enabling Accessibility Service..."
 SVC="com.woauto/com.woauto.WoService"
 CUR_A11Y="$("$ADB" -s "$SERIAL" shell settings get secure enabled_accessibility_services | tr -d '\r')"
 
@@ -186,19 +188,19 @@ fi
 "$ADB" -s "$SERIAL" shell settings put secure enabled_accessibility_services "$NEW_A11Y"
 "$ADB" -s "$SERIAL" shell settings put secure accessibility_enabled 1
 
-# 7. Dogrulama
+# 7. Verify installation and live service status
 sleep 2
 echo
-echo "==================== DOGRULAMA ===================="
+echo "==================== VERIFICATION ===================="
 "$ADB" -s "$SERIAL" shell appops get com.woauto SCHEDULE_EXACT_ALARM
 "$ADB" -s "$SERIAL" shell appops get com.woauto SYSTEM_ALERT_WINDOW
-echo "Erisilebilirlik:"
+echo "Enabled accessibility services:"
 "$ADB" -s "$SERIAL" shell settings get secure enabled_accessibility_services
 "$ADB" -s "$SERIAL" shell am broadcast -a com.woauto.STATUS -p com.woauto >/dev/null 2>&1 || true
 sleep 1
-echo "Servis loglari (WOAuto):"
-"$ADB" -s "$SERIAL" logcat -d -t 10 -s WOAuto:V || true
-echo "==================================================="
+echo "Service logs (WOAuto):"
+"$ADB" -s "$SERIAL" logcat -d -s WOAuto:V || true
+echo "======================================================"
 echo
-echo "[TAMAMLANDI] Kurulum ve izinler basariyla tamamlandi!"
-echo "Not: Otomatik Sadece Saat modu icin saatte PIN/Desen kilidi kapali olmalidir."
+echo "[DONE] Installation and permissions completed successfully."
+echo "Note: Disable PIN/Pattern lock on the watch for automatic Watch Only mode."
